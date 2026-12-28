@@ -4,4 +4,4 @@ Windows multiplayer for local Nintendo 64 cartridges. Launch from PowerShell wit
 
 Use Enter for Start, X for A, C for B, Z for trigger, WASD for stick, arrows for D-pad, IJKL for C buttons and Q/E for shoulders. Select Keyboard mapping to change keys. Press a button on a standard gamepad to activate it. Each browser uses its first visible pad. For Mario Party select Depart for Adventure and 4P in the game.
 
-Stop before closing the server with Ctrl+C. See [setup](SETUP.md), [architecture](ARCHITECTURE.md), [testing](TESTING.md), [performance](PERFORMANCE.md), [security](SECURITY.md) and [future deployment](DEPLOYMENT.md).
+Stop before closing the server with Ctrl+C. See [setup](SETUP.md), [architecture](ARCHITECTURE.md), [testing](TESTING.md), [performance](PERFORMANCE.md), [security](SECURITY.md) and [future deployment](DEPLOYMENT.md) and [private hosting options](HOSTING.md).
