@@ -31,6 +31,14 @@ A random URL is easy to forward. Use a stable hostname, named identities and a s
 
 References — [Serve](https://tailscale.com/docs/features/tailscale-serve) · [Sharing](https://tailscale.com/docs/features/sharing) · [Grants](https://tailscale.com/docs/features/access-control/grants) · [Connection types](https://tailscale.com/docs/reference/connection-types) · [HTTPS names](https://tailscale.com/kb/1153/enabling-https)
 
+## Domain options for browser-only play
+
+- **Free temporary link** — Cloudflare Quick Tunnels provide a random trycloudflare.com address without buying a domain or creating an account. For an attended pilot, require cloudflared 2026.9.2 or newer and an explicit email allowlist using one --allowed-mail per friend. Each visitor enters an emailed PIN. Verify the login and WebSocket upgrade before using it. The address expires when the connector stops. Treat this as a testing option. The guest gateway must still enforce its own authentication and exact origin. A temporary public tunnel requires separate approval.
+- **Stable link** — Reuse a domain you already control and add a subdomain such as play.example.com. If you need a new domain, search Cloudflare Registrar, compare the initial and renewal prices, enable MFA, register the name and verify the registrant email. Cloudflare Registrar uses Cloudflare DNS. For an existing domain, confirm DNS ownership and preserve existing records, especially email records, before any nameserver change. Use the named tunnel's published application route to associate the subdomain with the guest gateway. Avoid a public DNS record pointing at the home IP.
+- **Relay budget** — Cloudflare lists standalone TURN at $0.05 per outbound GB. At the tested 5 Mbps, one remote viewer receives about 2.25 GB per hour of video. Three remote viewers cost roughly $0.34 per hour before audio, overhead and any additional relayed traffic. Verify pricing and usage limits before approval.
+
+References — [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) · [Registration](https://developers.cloudflare.com/registrar/get-started/register-domain/) · [Tunnel setup](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/) · [TURN rates](https://developers.cloudflare.com/realtime/turn/)
+
 ## Route B — Browser-only website
 
 This route requires separate approval for a public hostname and tunnel. A website proxy handles the page and signaling. The gameplay stream and controller channel need their own WebRTC path.
