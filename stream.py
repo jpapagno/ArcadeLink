@@ -76,6 +76,9 @@ class Stream:
                 self.process.stdin.close()
                 await self.task
 
+    def set_speed(self, speed):
+        self.pad('speed',speed)
+
     def pad(self,slot,state):
         if self.process and not self.process.stdin.is_closing():
             self.process.stdin.write(json.dumps([slot,state,time.perf_counter()]).encode()+b'\n')

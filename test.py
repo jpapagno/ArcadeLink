@@ -14,11 +14,15 @@ with sync_playwright() as p:
             host=pages[0]
             if i==1:
                 host.locator('summary').first.click()
-            host.get_by_placeholder('https://').fill('http://127.0.0.1:8766')
-            host.get_by_text('Create one-use code').click()
-            host.wait_for_function("old=>document.querySelector('input[aria-label=\"Guest invitation\"]')?.value && document.querySelector('input[aria-label=\"Guest invitation\"]').value!==old",arg=link if i>1 else '',timeout=5000)
-            link=host.get_by_label('Guest invitation').input_value()
-            guest_code=host.get_by_label('Guest code').input_value()
+                host.get_by_placeholder('https://').fill('http://127.0.0.1:8766')
+                host.get_by_text('Use address').click()
+                host.get_by_text('Copy guest address').wait_for(state='attached',timeout=5000)
+                if not host.get_by_text('Copy guest address').is_visible():
+                    host.get_by_text('Guest invitations').click()
+                host.get_by_text('Create one-use link').click()
+                host.get_by_label('Guest invitation').wait_for(timeout=5000)
+                link=host.get_by_label('Guest invitation').input_value()
+                guest_code=link.split('#')[1]
             page.add_init_script("""(()=>{
                 const Original=window.WebSocket
                 window.WebSocket=class extends Original {
@@ -36,7 +40,7 @@ with sync_playwright() as p:
             })()""")
             page.goto(link if i==1 else link.split('#')[0])
             if i>1:
-                page.get_by_placeholder('Guest code').fill(guest_code.lower())
+                page.get_by_placeholder('Guest code').fill(code.lower())
         else:
             page.goto(url)
         page.get_by_placeholder('Player name').fill('Test '+str(i))
@@ -46,8 +50,10 @@ with sync_playwright() as p:
         else:
             assert page.get_by_placeholder('Room code').count()==0
             page.get_by_text('Join room').click()
-        time.sleep(.4)
         page.get_by_text('Ready',exact=True).click(timeout=10000)
+        page.get_by_text('Unready',exact=True).wait_for(timeout=5000)
+        host_page = pages[0]
+        host_page.locator('aside').nth(i).get_by_text('Keyboard · Ready').wait_for(timeout=5000)
     host = pages[0]
     denied=browser.new_page()
     denied.goto(link.split('#')[0])
@@ -57,8 +63,25 @@ with sync_playwright() as p:
     print('replayed invitation rejected')
     denied.close()
     assert pages[1].get_by_text('Launch').count()==0
+    assert pages[1].get_by_text('2×',exact=True).count()==0
+    assert host.locator('code').inner_text()==code
+    print('shared code accepted by two players')
+    host.context.grant_permissions(['clipboard-read','clipboard-write'])
+    host.get_by_text('Copy guest code').click()
+    assert host.evaluate('()=>navigator.clipboard.readText()')==code
+    host.get_by_text('Copy one-use link').click()
+    assert host.evaluate('()=>navigator.clipboard.readText()')==link
+    print('copy buttons passed')
+    print('slots',host.locator('aside').all_inner_texts()[:4])
     host.get_by_text('Launch').click(timeout=6000)
-    time.sleep(13)
+    for speed in (2,4,.5,1):
+        host.get_by_text(str(speed)+'×',exact=True).click()
+        host.wait_for_function('speed=>window.telemetry?.speed===speed',arg=speed,timeout=6000)
+        time.sleep(1.3)
+        metrics=host.evaluate('telemetry')
+        print('speed',speed,metrics['core'],metrics['fps'])
+        assert abs(metrics['core']-60*speed)<10
+    time.sleep(8)
     for page,key in zip(pages,['Enter','x','z','q']):
         page.keyboard.down(key)
     time.sleep(2)
@@ -104,10 +127,11 @@ with sync_playwright() as p:
     assert host.evaluate('telemetry.core')>50
     pages[1].keyboard.down('x')
     host.wait_for_function('()=>telemetry.observed[1].includes(0)',timeout=6000)
-    host.get_by_text('Remove guests').click()
+    host.get_by_role('button',name='Remove guests',exact=True).click()
     pages[1].get_by_text('Join room').wait_for(timeout=5000)
     host.wait_for_function('()=>telemetry.observed[1].length===0',timeout=6000)
     assert pages[1].locator('canvas').count()==0
+    assert host.locator('code').inner_text()!=code
     print('guest revocation passed')
     host.get_by_text('Stop').click()
     host.get_by_text('Launch').wait_for(timeout=10000)

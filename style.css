@@ -25,3 +25,4 @@ details button:hover{color:#111}
 canvas{display:block;width:100%;max-height:72vh;background:black;border-radius:16px;margin-bottom:12px}
 [role=alert]{color:#ffad9e}
 @media(max-width:500px){.grid{grid-template-columns:1fr 1fr}aside{padding:12px}article button{width:100%}}
+button[aria-pressed=false]{background:#35394f;color:white}button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}section button[aria-pressed]{margin-left:0}

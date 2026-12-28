@@ -74,6 +74,19 @@ function poll(){
       }
     },1000/60)
   }
+function CopyButton({value,label}:{value:string,label:string}){
+  const [message,setMessage]=useState('')
+  async function copy(){
+    try{
+      await navigator.clipboard.writeText(value)
+      setMessage('Copied')
+    }catch{
+      setMessage('Select and copy manually')
+    }
+    window.setTimeout(()=>setMessage(''),2000)
+  }
+  return <button type="button" onClick={copy}>{message||label}</button>
+}
 function App(){
   const [state,set]=useState<any>({games:[],players:[]}),[net,metric]=useState<any>({})
   const [name,n]=useState(''),[code,c]=useState(''),[query,q]=useState('')
@@ -116,14 +129,18 @@ function App(){
       {local&&games.filter((g:any)=>(g.title+' '+g.console).toLowerCase().includes(query)).map((g:any)=>
         <article key={g.key}><div className="art">✦</div><div><h2>{g.title}</h2><span>{g.console} · {g.available?'Core ready':'Core missing'}</span></div>
         {host&&<button disabled={!g.available} onClick={()=>send('create',{name,key:g.key})}>Create room</button>}</article>)}</>:
-      <><h1>{game?.title}</h1><section><strong>{local?<>Room <code>{room.code}</code></>:'Private room'}</strong><button onClick={leave}>{host?'Close room':'Leave'}</button></section>
+      <><h1>{game?.title}</h1><section><strong>{local?<>Room <code>{room.code}</code></>:'Private room'}</strong>
+        {host&&<CopyButton label="Copy guest code" value={room.code}/>}<button onClick={leave}>{host?'Close room':'Leave'}</button></section>
       {state.guests&&<details><summary>Guest invitations</summary>
-        <section><input placeholder="https://….trycloudflare.com" value={url} onChange={e=>setUrl(e.target.value)}/>
-        <button onClick={()=>send('invite',{url})}>Create one-use code</button>
+        <p>Share the guest address and room code with everyone. Removing guests changes the code.</p>
+        <section><input placeholder="https://….trycloudflare.com" value={room.url||url} readOnly={!!room.url} onChange={e=>setUrl(e.target.value)}/>
+        {!room.url&&<button onClick={()=>send('invite',{url,registerOnly:true})}>Use address</button>}
+        {room.url&&<CopyButton label="Copy guest address" value={room.url}/>}
+        <button onClick={()=>send('invite',{url:room.url||url})}>Create one-use link</button>
         <button onClick={()=>send('revoke')}>Remove guests</button></section>
         {state.link&&<section>
-          <label>Guest code <input readOnly value={state.guestCode} onClick={e=>e.currentTarget.select()}/></label>
           <label>One-use link <input aria-label="Guest invitation" readOnly value={state.link} onClick={e=>e.currentTarget.select()}/></label>
+          <CopyButton label="Copy one-use link" value={state.link}/>
         </section>}
       </details>}
       <div className="grid">{[0,1,2,3].map(i=>{
@@ -135,10 +152,15 @@ function App(){
         {[[height,h,[480,720,1080],'p'],[fps,f,[30,60],' FPS'],[mbps,b,[2,5,8],' Mbps']].map(([v,set,opts,unit]:any)=>
           <select key={unit} value={v} onChange={e=>set(+e.target.value)}>{opts.map((o:number)=><option key={o} value={o}>{o}{unit}</option>)}</select>)}
         <button disabled={!players.every((p:any)=>p.ready)} onClick={()=>send('start',{height,fps,mbps})}>Launch</button></>)}</section>
+      {running&&host&&<section>
+        <strong>Game speed</strong>
+        {[.5,1,1.5,2,3,4].map(speed=><button key={speed} aria-pressed={(stats.speed??1)===speed}
+          onClick={()=>send('speed',{speed})}>{speed}×</button>)}
+      </section>}
       {running&&<><canvas/>
         <button onClick={()=>document.querySelector('canvas')?.requestFullscreen()}>Fullscreen</button></>}
       <details open><summary>Performance</summary>
-        <div className="grid">{Object.entries({'Core Hz':stats.core,'Stream FPS':stats.fps,'Encoder':stats.encoder,'Encode ms':stats.encode,'Capture ms':stats.capture,'Input ms':stats.input,'CPU %':system.cpu,'GPU %':system.gpu,'NVENC %':system.nvenc,'RTT ms':net.rtt,'Mbps':net.rate,'Dropped frames':net.drops,'Browser FPS':net.fps}).map(([label,v])=><aside key={label}>{label}<small>{String(v??'—')}</small></aside>)}</div>
+        <div className="grid">{Object.entries({'Game speed':(stats.speed??1)+'×','Core Hz':stats.core,'Stream FPS':stats.fps,'Encoder':stats.encoder,'Encode ms':stats.encode,'Capture ms':stats.capture,'Input ms':stats.input,'CPU %':system.cpu,'GPU %':system.gpu,'NVENC %':system.nvenc,'RTT ms':net.rtt,'Mbps':net.rate,'Dropped frames':net.drops,'Browser FPS':net.fps}).map(([label,v])=><aside key={label}>{label}<small>{String(v??'—')}</small></aside>)}</div>
       </details>
       <details><summary>Keyboard mapping</summary>{[...labels,'Stick ↑','Stick ↓','Stick ←','Stick →'].map((label,i)=><button key={label} onClick={()=>edit(i)}>{label} · {editing===i?'Press key':keys[i]}</button>)}</details></>}
   </main>

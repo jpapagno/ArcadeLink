@@ -248,7 +248,7 @@ async def lobby(ws:WebSocket):
                         if len(failed_joins)>=30:
                             await ws.send_json(dict(error='Too many attempts. Try again in a minute.'))
                             continue
-                        if msg.get('invite') not in invites:
+                        if msg.get('invite') != room['code'] and msg.get('invite') not in invites:
                             failed_joins.append(now)
                             await ws.send_json(dict(error='Invalid or used guest code. Ask the host for a new one.'))
                             continue
@@ -260,7 +260,7 @@ async def lobby(ws:WebSocket):
                     await ws.send_json(dict(error='Room unavailable, full or expired',clear=True))
                     continue
                 if remote and action=='join':
-                    invites.remove(msg['invite'])
+                    invites.discard(msg['invite'])
                 if slot not in players:
                     players[slot] = dict(name=str(msg.get('name','')).strip()[:24] or f'Player {slot+1}',
                         remote=remote,token=secrets.token_urlsafe(32),ready=False,pad=False,input=0,active=False,seen=now)
@@ -285,6 +285,10 @@ async def lobby(ws:WebSocket):
                             await ws.send_json(dict(error='Close the room before changing the guest address'))
                             continue
                         guest_origin = address
+                        room['url'] = address
+                        if msg.get('registerOnly') is True:
+                            await ws.send_json(info())
+                            continue
                         if len(invites)>=3:
                             await ws.send_json(dict(error='Remove guests to clear unused links'))
                             continue
@@ -295,11 +299,16 @@ async def lobby(ws:WebSocket):
                         await ws.send_json(dict(error='Enter the HTTPS trycloudflare.com address'))
                 elif action=='revoke':
                     invites.clear()
+                    room['code'] = secrets.token_hex(5).upper()
                     for i,p in list(players.items()):
                         if p['remote']:
                             players.pop(i)
                             await detach(i)
                     await ws.send_json(dict(link='',guestCode=''))
+                elif action=='speed' and stream.process:
+                    speed = msg.get('speed')
+                    if type(speed) in (int,float) and speed in (.5,1,1.5,2,3,4):
+                        stream.set_speed(speed)
                 elif action=='start' and all(p['ready'] for p in players.values()):
                     h,f,b = msg.get('height'),msg.get('fps'),msg.get('mbps')
                     if h in (480,720,1080) and f in (30,60) and b in (2,5,8):
