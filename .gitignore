@@ -19,3 +19,4 @@ __pycache__/
 *.log
 .env*
 app.js
+/guest-emails.txt
