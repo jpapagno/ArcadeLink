@@ -4,25 +4,57 @@ import time,sys,json
 
 url = Path('runtime/test.url').read_text()
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome',args=['--allow-loopback-in-peer-connection',
+    browser = p.chromium.launch(channel='chrome',args=[
         '--disable-background-timer-throttling','--disable-renderer-backgrounding','--autoplay-policy=no-user-gesture-required'])
     pages = [browser.new_page() for _ in range(4)]
+    errors=[]
     for i,page in enumerate(pages):
-        page.on('pageerror',lambda e:print('error',e))
-        page.goto(url if not i else url.split('#')[0])
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        if i:
+            host=pages[0]
+            if i==1:
+                host.locator('summary').first.click()
+            host.get_by_placeholder('https://').fill('http://127.0.0.1:8766')
+            host.get_by_text('Create one-use link').click()
+            host.wait_for_function("old=>document.querySelector('input[readonly]')?.value && document.querySelector('input[readonly]').value!==old",arg=link if i>1 else '',timeout=5000)
+            link=host.locator('input[readonly]').input_value()
+            page.add_init_script("""(()=>{
+                const Original=window.WebSocket
+                window.WebSocket=class extends Original {
+                    set onmessage(fn){
+                        if(!this.url.endsWith('/media')){super.onmessage=fn;return}
+                        let last=0
+                        super.onmessage=e=>{
+                            const now=performance.now()
+                            const wait=window.simulate ? 30+(Math.random()<.01?100:0) : 0
+                            last=Math.max(last,now+wait)
+                            setTimeout(()=>fn(e),last-now)
+                        }
+                    }
+                }
+            })()""")
+            page.goto(link)
+        else:
+            page.goto(url)
         page.get_by_placeholder('Player name').fill('Test '+str(i))
         if not i:
             page.get_by_text('Create room').click(timeout=10000)
             code = page.locator('code').inner_text(timeout=10000)
         else:
-            page.get_by_placeholder('Room code').fill(code)
+            assert page.get_by_placeholder('Room code').count()==0
             page.get_by_text('Join room').click()
         time.sleep(.4)
         page.get_by_text('Ready',exact=True).click(timeout=10000)
     host = pages[0]
+    denied=browser.new_page()
+    denied.goto(link)
+    denied.get_by_text('Join room').click()
+    denied.get_by_role('alert').wait_for(timeout=5000)
+    print('replayed invitation rejected')
+    denied.close()
     assert pages[1].get_by_text('Launch').count()==0
     host.get_by_text('Launch').click(timeout=6000)
-    time.sleep(15)
+    time.sleep(13)
     for page,key in zip(pages,['Enter','x','z','q']):
         page.keyboard.down(key)
     time.sleep(2)
@@ -30,26 +62,27 @@ with sync_playwright() as p:
     assert host.evaluate('telemetry.observed')==[[3],[0],[12],[2]]
     for page,key in zip(pages,['Enter','x','z','q']):
         page.keyboard.up(key)
-    time.sleep(2)
-    assert host.evaluate('telemetry.observed')==[[],[],[],[]]
+    host.wait_for_function('()=>telemetry.observed.every(keys=>keys.length===0)',timeout=6000)
     pages[2].reload()
     pages[2].get_by_text('Ready',exact=True).wait_for(timeout=10000)
     print('reconnected',pages[2].locator('aside').nth(2).inner_text())
     for page in pages:
-        page.evaluate("""()=>{const send=window.originalSend=RTCDataChannel.prototype.send;
-            RTCDataChannel.prototype.send=function(data){
+        page.evaluate("""()=>{const send=window.originalSend=WebSocket.prototype.send;
+            WebSocket.prototype.send=function(data){
+                if(!data.includes('"pad"'))return send.call(this,data)
                 if(Math.random()>.1)setTimeout(()=>send.call(this,data),30)
             }}""")
+    for page in pages[1:]:
+        page.evaluate('window.simulate=true')
     time.sleep(3)
     print('impairment',host.evaluate('telemetry'))
     for page in pages:
-        page.evaluate('()=>{RTCDataChannel.prototype.send=window.originalSend}')
+        page.evaluate('()=>{WebSocket.prototype.send=window.originalSend}')
     def check():
         for page in pages:
-            stats=page.evaluate("""async()=>[...(await connection.getStats()).values()].filter(x=>x.type=='inbound-rtp').map(x=>[x.kind,x.framesDecoded,x.totalAudioEnergy,x.packetsLost,x.bytesReceived])""")
+            stats=page.evaluate('playbackStats')
             print(stats)
-            assert any(s[1] and s[1]>0 for s in stats)
-            assert any(s[2] and s[2]>0 for s in stats)
+            assert stats['frames']>0 and stats['energy']>0
         print(host.evaluate('telemetry'))
     check()
     for i in range(int(sys.argv[1]) if len(sys.argv)>1 else 1):
@@ -65,12 +98,18 @@ with sync_playwright() as p:
     time.sleep(5)
     print('restart',host.evaluate('telemetry'))
     assert host.evaluate('telemetry.core')>50
+    pages[1].keyboard.down('x')
+    host.wait_for_function('()=>telemetry.observed[1].includes(0)',timeout=6000)
+    host.get_by_text('Remove guests').click()
+    pages[1].get_by_text('Join room').wait_for(timeout=5000)
+    host.wait_for_function('()=>telemetry.observed[1].length===0',timeout=6000)
+    assert pages[1].locator('canvas').count()==0
+    print('guest revocation passed')
     host.get_by_text('Stop').click()
     host.get_by_text('Launch').wait_for(timeout=10000)
     print('save',len(before),before==save.read_bytes())
     assert before==save.read_bytes()
-    for page in pages:
-        print(page.evaluate('''()=>{let v=document.querySelector("video");return [v?.currentTime,v?.videoWidth,v?.srcObject?.getTracks().map(t=>t.readyState)]}'''))
     host.get_by_text('Close room').click()
     time.sleep(2)
+    assert not errors,errors
     print('done')

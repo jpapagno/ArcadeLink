@@ -22,6 +22,6 @@ small{display:block;margin-top:4px}
 summary{cursor:pointer;font-weight:bold;margin-bottom:12px}
 details button{margin:4px;background:#35394f;color:white}
 details button:hover{color:#111}
-video{display:block;width:100%;max-height:72vh;background:black;border-radius:16px;margin-bottom:12px}
+canvas{display:block;width:100%;max-height:72vh;background:black;border-radius:16px;margin-bottom:12px}
 [role=alert]{color:#ffad9e}
 @media(max-width:500px){.grid{grid-template-columns:1fr 1fr}aside{padding:12px}article button{width:100%}}

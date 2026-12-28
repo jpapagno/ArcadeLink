@@ -4,4 +4,4 @@ Use 64-bit Python 3.12, Node 24, Chrome and an NVIDIA driver with NVENC. No elev
 
 Place an owned .z64, .v64 or .n64 file in Downloads, Documents, Desktop, OneDrive Desktop or Downloads, Games or ROMs under your user profile. Restart to rescan. ZIP files require local extraction. The original Mario Party cartridge is already in Downloads. Keep runtime/*.srm backed up before testing. The app writes saves every 30 seconds and at shutdown. Run one instance at a time.
 
-Use `./Start.ps1` after setup. Check runtime/worker.log for core startup issues. If playback fails, try Chrome with H.264 support and click play. Background tabs can throttle polling. Use separate windows for local tests.
+Use `./Start.ps1` after setup. Check runtime/worker.log for core startup issues. If playback fails, use Chrome with WebCodecs and H.264 support and click the page to enable audio. Background tabs can throttle polling. Use separate windows for local tests.
