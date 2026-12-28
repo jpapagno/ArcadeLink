@@ -6,6 +6,12 @@
 
 One Quick Tunnel handles the site, lobby, controller inputs and gameplay. The browser uses one WebSocket for controls and another for H.264 video and PCM audio. No Cloudflare account, purchased domain, TURN service, virtual network client or router port is needed. Cloudflare terminates the encrypted browser connection and can inspect the media and input traffic. Only use this route if that trust model is acceptable.
 
+## Code-only access
+
+For a session without Cloudflare email authentication, stop the previous tunnel and close the previous room. Restart Arcade Link with `./Start.ps1 -Guests` after updating. Create a room, then run `./GuestAccess.ps1 -CodeOnly` for a preview. Only when approved and present, run `./GuestAccess.ps1 -CodeOnly -StartTunnel`. The public guest page is reachable to anyone with the URL. Arcade Link requires a private, random 80-bit one-use code to join. Share a different code with each guest through a trusted channel. This mode does not verify identity through email. The normal launcher defaults to email protection.
+
+Paste the new tunnel address into Guest invitations and click **Create one-use code**. Share the base URL and code, or the combined one-use link. A guest enters a display name and code, then clicks Join room. The link and code redeem the same invitation. Refresh in the same tab to reconnect within 90 seconds. If a code has been redeemed and the guest lost the tab, issue a new one. Remove guests revokes all invitations and guest sessions. Stop the tunnel at the end.
+
 ## First attended session
 
 1. Run the local tests with `./Test.ps1 -Intervals 3` and verify both listeners close. Use a current Chrome or Edge browser with WebCodecs. Start with one friend. At the default 5 Mbps setting, allow roughly 6 Mbps of upload per viewer plus overhead.
@@ -18,7 +24,7 @@ One Quick Tunnel handles the site, lobby, controller inputs and gameplay. The br
    ./GuestAccess.ps1 -StartTunnel
    ```
 
-5. Paste the generated HTTPS trycloudflare.com address into **Guest invitations** on the local console. Create a different one-use link for each guest and send it privately. The fragment contains a secret. Friends open their link, enter their approved email on the Cloudflare page, then type the emailed one-time PIN into that page. In Arcade Link they enter a display name and click Join room. Click the page to enable audio. A refresh in the same tab can resume the session.
+5. Paste the generated HTTPS trycloudflare.com address into **Guest invitations** on the local console. Click **Create one-use code** for each guest and send the resulting link privately. The fragment contains a secret. Friends open their link, enter their approved email on the Cloudflare page, then type the emailed one-time PIN into that page. In Arcade Link they enter a display name and click Join room. Click the page to enable audio. A refresh in the same tab can resume the session.
 6. Confirm a second, unapproved account is blocked by Cloudflare. Confirm the plain site URL alone cannot join, a consumed invitation cannot be replayed and the guest cannot launch or stop the game. Verify media and control sockets both work through the email gate. Test simultaneous inputs, latency and audio before adding players.
 7. Use **Remove guests** during play. Check that streams end, buttons release and old credentials fail. This removes all remote players and outstanding invites. Stop the game, close the room, stop cloudflared with Ctrl+C and then stop the application. Confirm the link fails, the save exists and neither port remains listening.
 

@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from stream import Stream, Feed
 import re
 from contextlib import asynccontextmanager
+from collections import deque
 from core import ROOT, DLL, library
 
 @asynccontextmanager
@@ -35,6 +36,7 @@ guest = FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 guests_enabled = '--guests' in sys.argv or '--test' in sys.argv
 guest_origin = 'http://127.0.0.1:8766' if '--test' in sys.argv else ''
 invites = set()
+failed_joins = deque()
 tickets = {}
 origin = 'http://127.0.0.1:8765'
 admin = secrets.token_urlsafe(32)
@@ -86,6 +88,7 @@ async def reset():
     for slot in list(connections):
         await detach(slot)
     invites.clear()
+    failed_joins.clear()
     tickets.clear()
     room.clear()
     players.clear()
@@ -238,7 +241,20 @@ async def lobby(ws:WebSocket):
                 elif action=='resume' and room:
                     slot = next((i for i,p in players.items() if i not in connections and p['remote']==remote and
                         secrets.compare_digest(p['token'].encode(),str(msg.get('token','')).encode()) and (i or host)),None)
-                elif action=='join' and room and (msg.get('invite') in invites if remote else msg.get('code')==room['code']):
+                elif action=='join' and room:
+                    if remote:
+                        while failed_joins and now-failed_joins[0]>60:
+                            failed_joins.popleft()
+                        if len(failed_joins)>=30:
+                            await ws.send_json(dict(error='Too many attempts. Try again in a minute.'))
+                            continue
+                        if msg.get('invite') not in invites:
+                            failed_joins.append(now)
+                            await ws.send_json(dict(error='Invalid or used guest code. Ask the host for a new one.'))
+                            continue
+                    elif msg.get('code')!=room['code']:
+                        await ws.send_json(dict(error='Invalid room code'))
+                        continue
                     slot = next((i for i in range(1,4) if i not in players),None)
                 if slot is None:
                     await ws.send_json(dict(error='Room unavailable, full or expired',clear=True))
@@ -272,9 +288,9 @@ async def lobby(ws:WebSocket):
                         if len(invites)>=3:
                             await ws.send_json(dict(error='Remove guests to clear unused links'))
                             continue
-                        invite = secrets.token_urlsafe(32)
+                        invite = secrets.token_hex(10).upper()
                         invites.add(invite)
-                        await ws.send_json(dict(link=address+'/#'+invite,error=''))
+                        await ws.send_json(dict(link=address+'/#'+invite,guestCode='-'.join(invite[i:i+4] for i in range(0,20,4)),error=''))
                     else:
                         await ws.send_json(dict(error='Enter the HTTPS trycloudflare.com address'))
                 elif action=='revoke':
@@ -283,7 +299,7 @@ async def lobby(ws:WebSocket):
                         if p['remote']:
                             players.pop(i)
                             await detach(i)
-                    await ws.send_json(dict(link=''))
+                    await ws.send_json(dict(link='',guestCode=''))
                 elif action=='start' and all(p['ready'] for p in players.values()):
                     h,f,b = msg.get('height'),msg.get('fps'),msg.get('mbps')
                     if h in (480,720,1080) and f in (30,60) and b in (2,5,8):

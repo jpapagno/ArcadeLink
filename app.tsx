@@ -27,6 +27,7 @@ function connect(update:any,metric:any){
     if(data.clear) delete sessionStorage.token
     if(data.stats) (window as any).telemetry=data.stats
     if(data.token){
+      data.error=""
       sessionStorage.token=data.token
       if(!window.VideoDecoder){
         update((old:any)=>({...old,error:'Use a current Chrome or Edge browser for playback'}))
@@ -48,7 +49,7 @@ function connect(update:any,metric:any){
     taps.clear()
     clearInterval(timer)
     times.clear()
-    update((old:any)=>({...old,offline:true,players:[],link:"",running:false}))
+    update((old:any)=>({...old,offline:true,players:[],link:"",guestCode:"",running:false}))
     setTimeout(()=>connect(update,metric),1200)
   }
 }
@@ -109,7 +110,8 @@ function App(){
     {!me?<><h1>{local?'Game library':'Join game'}</h1>
       <section><input placeholder="Player name" value={name} onChange={e=>n(e.target.value)}/>
       {local&&<input placeholder="Room code" value={code} onChange={e=>c(e.target.value.toUpperCase())}/>}
-      <button onClick={()=>send('join',{name,code,invite})}>Join room</button></section>
+      {!local&&!invite&&<input placeholder="Guest code" autoComplete="off" value={code} onChange={e=>c(e.target.value.toUpperCase())}/>}
+      <button onClick={()=>send('join',{name,code,invite:invite||code.replace(/[\s-]/g,'')})}>Join room</button></section>
       {local&&<input placeholder="Search games or consoles" onChange={e=>q(e.target.value.toLowerCase())}/>}
       {local&&games.filter((g:any)=>(g.title+' '+g.console).toLowerCase().includes(query)).map((g:any)=>
         <article key={g.key}><div className="art">✦</div><div><h2>{g.title}</h2><span>{g.console} · {g.available?'Core ready':'Core missing'}</span></div>
@@ -117,9 +119,12 @@ function App(){
       <><h1>{game?.title}</h1><section><strong>{local?<>Room <code>{room.code}</code></>:'Private room'}</strong><button onClick={leave}>{host?'Close room':'Leave'}</button></section>
       {state.guests&&<details><summary>Guest invitations</summary>
         <section><input placeholder="https://….trycloudflare.com" value={url} onChange={e=>setUrl(e.target.value)}/>
-        <button onClick={()=>send('invite',{url})}>Create one-use link</button>
+        <button onClick={()=>send('invite',{url})}>Create one-use code</button>
         <button onClick={()=>send('revoke')}>Remove guests</button></section>
-        {state.link&&<input aria-label="Guest invitation" readOnly value={state.link} onClick={e=>e.currentTarget.select()}/>}
+        {state.link&&<section>
+          <label>Guest code <input readOnly value={state.guestCode} onClick={e=>e.currentTarget.select()}/></label>
+          <label>One-use link <input aria-label="Guest invitation" readOnly value={state.link} onClick={e=>e.currentTarget.select()}/></label>
+        </section>}
       </details>}
       <div className="grid">{[0,1,2,3].map(i=>{
         const p=players.find((v:any)=>v.slot===i)

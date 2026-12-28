@@ -15,9 +15,10 @@ with sync_playwright() as p:
             if i==1:
                 host.locator('summary').first.click()
             host.get_by_placeholder('https://').fill('http://127.0.0.1:8766')
-            host.get_by_text('Create one-use link').click()
-            host.wait_for_function("old=>document.querySelector('input[readonly]')?.value && document.querySelector('input[readonly]').value!==old",arg=link if i>1 else '',timeout=5000)
-            link=host.locator('input[readonly]').input_value()
+            host.get_by_text('Create one-use code').click()
+            host.wait_for_function("old=>document.querySelector('input[aria-label=\"Guest invitation\"]')?.value && document.querySelector('input[aria-label=\"Guest invitation\"]').value!==old",arg=link if i>1 else '',timeout=5000)
+            link=host.get_by_label('Guest invitation').input_value()
+            guest_code=host.get_by_label('Guest code').input_value()
             page.add_init_script("""(()=>{
                 const Original=window.WebSocket
                 window.WebSocket=class extends Original {
@@ -33,7 +34,9 @@ with sync_playwright() as p:
                     }
                 }
             })()""")
-            page.goto(link)
+            page.goto(link if i==1 else link.split('#')[0])
+            if i>1:
+                page.get_by_placeholder('Guest code').fill(guest_code.lower())
         else:
             page.goto(url)
         page.get_by_placeholder('Player name').fill('Test '+str(i))
@@ -47,7 +50,8 @@ with sync_playwright() as p:
         page.get_by_text('Ready',exact=True).click(timeout=10000)
     host = pages[0]
     denied=browser.new_page()
-    denied.goto(link)
+    denied.goto(link.split('#')[0])
+    denied.get_by_placeholder('Guest code').fill(guest_code)
     denied.get_by_text('Join room').click()
     denied.get_by_role('alert').wait_for(timeout=5000)
     print('replayed invitation rejected')
