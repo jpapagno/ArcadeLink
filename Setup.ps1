@@ -20,6 +20,22 @@ if (!(Test-Path runtime\parallel_n64_libretro.dll)) {
     }
     Expand-Archive runtime\core.zip runtime
 }
+function Install-DolphinAsset($url, $name, $hash) {
+    $archive = Join-Path runtime $name
+    if (!(Test-Path $archive)) {
+        Invoke-WebRequest $url -OutFile $archive
+    }
+    if ((Get-FileHash $archive).Hash -ne $hash) {
+        throw "Dolphin archive changed. Review the new release and checksum before updating Setup.ps1."
+    }
+    Expand-Archive $archive runtime -Force
+}
+if (!(Test-Path runtime\dolphin_libretro.dll)) {
+    Install-DolphinAsset 'https://buildbot.libretro.com/nightly/windows/x86_64/latest/dolphin_libretro.dll.zip' 'dolphin.zip' '590AF1F511344E8E346416454CED87101FFD8CF629EFFD2ED37A8F2D75C6AE59'
+}
+if (!(Test-Path runtime\dolphin-emu\Sys)) {
+    Install-DolphinAsset 'https://buildbot.libretro.com/assets/system/Dolphin.zip' 'dolphin-sys.zip' '481CC55B92386BE155E70812B5E0DEB76A869BD6426714388F4DEC7214A7618B'
+}
 if (Get-Command npm.cmd -ErrorAction Ignore) {
     npm.cmd ci --no-audit --no-fund
 } else {

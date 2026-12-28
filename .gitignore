@@ -20,3 +20,10 @@ __pycache__/
 .env*
 app.js
 /guest-emails.txt
+/cheats/
+*.wia
+*.gcz
+*.ciso
+*.raw
+*.gci
+*.dol

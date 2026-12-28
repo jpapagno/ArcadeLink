@@ -2,6 +2,7 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import time,sys,json
 
+gc = '--gamecube' in sys.argv
 url = Path('runtime/test.url').read_text()
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome',args=[
@@ -45,7 +46,8 @@ with sync_playwright() as p:
             page.goto(url)
         page.get_by_placeholder('Player name').fill('Test '+str(i))
         if not i:
-            page.get_by_text('Create room').click(timeout=10000)
+            title = 'Mario Party 6' if gc else 'Mario Party (USA)'
+            page.locator('article').filter(has_text=title).get_by_text('Create room').click(timeout=10000)
             code = page.locator('code').inner_text(timeout=10000)
         else:
             assert page.get_by_placeholder('Room code').count()==0
@@ -74,24 +76,35 @@ with sync_playwright() as p:
     print('copy buttons passed')
     print('slots',host.locator('aside').all_inner_texts()[:4])
     host.get_by_text('Launch').click(timeout=6000)
-    for speed in (2,4,.5,1):
+    for speed in ((2,1) if gc else (2,4,.5,1)):
         host.get_by_text(str(speed)+'×',exact=True).click()
         host.wait_for_function('speed=>window.telemetry?.speed===speed',arg=speed,timeout=6000)
         time.sleep(1.3)
         metrics=host.evaluate('telemetry')
         print('speed',speed,metrics['core'],metrics['fps'])
         assert abs(metrics['core']-60*speed)<10
-    time.sleep(8)
+    if gc:
+        for _ in range(7):
+            host.keyboard.down('Enter')
+            time.sleep(.2)
+            host.keyboard.up('Enter')
+            time.sleep(1.5)
+        for page in pages:
+            page.mouse.click(10,10)
+    else:
+        time.sleep(8)
     for page,key in zip(pages,['Enter','x','z','q']):
         page.keyboard.down(key)
     time.sleep(2)
     print('controls',host.evaluate('telemetry.observed'))
-    assert host.evaluate('telemetry.observed')==[[3],[0],[12],[2]]
+    assert host.evaluate('telemetry.observed')==([[3],[8],[11],[12]] if gc else [[3],[0],[12],[2]])
     for page,key in zip(pages,['Enter','x','z','q']):
         page.keyboard.up(key)
     host.wait_for_function('()=>telemetry.observed.every(keys=>keys.length===0)',timeout=6000)
     pages[2].reload()
     pages[2].get_by_text('Ready',exact=True).wait_for(timeout=10000)
+    if gc:
+        pages[2].mouse.click(10,10)
     print('reconnected',pages[2].locator('aside').nth(2).inner_text())
     for page in pages:
         page.evaluate("""()=>{const send=window.originalSend=WebSocket.prototype.send;
@@ -111,14 +124,22 @@ with sync_playwright() as p:
             print(stats)
             assert stats['frames']>0 and stats['energy']>0
         print(host.evaluate('telemetry'))
+    if gc:
+        for page in pages:
+            page.wait_for_function('()=>playbackStats.energy>0',timeout=18000)
     check()
     for i in range(int(sys.argv[1]) if len(sys.argv)>1 else 1):
         time.sleep(10)
         check()
     host.get_by_text('Stop').click()
     host.get_by_text('Launch').wait_for(timeout=10000)
-    save=Path('runtime/test-saves/2829657ea0621877.srm')
-    before=save.read_bytes()
+    if gc:
+        # Dolphin's SRAM contains mutable console settings. Compare the game save instead.
+        saves = list(Path('runtime/test-saves/gamecube/User/GC').rglob('*GP6E*.gci'))
+        save = saves[0] if saves else None
+    else:
+        save = Path('runtime/test-saves/2829657ea0621877.srm')
+    before=save.read_bytes() if save else None
     for page in pages:
         page.get_by_text('Ready',exact=True).click(timeout=10000)
     host.get_by_text('Launch').click(timeout=10000)
@@ -126,7 +147,7 @@ with sync_playwright() as p:
     print('restart',host.evaluate('telemetry'))
     assert host.evaluate('telemetry.core')>50
     pages[1].keyboard.down('x')
-    host.wait_for_function('()=>telemetry.observed[1].includes(0)',timeout=6000)
+    host.wait_for_function('button=>telemetry.observed[1].includes(button)',arg=8 if gc else 0,timeout=6000)
     host.get_by_role('button',name='Remove guests',exact=True).click()
     pages[1].get_by_text('Join room').wait_for(timeout=5000)
     host.wait_for_function('()=>telemetry.observed[1].length===0',timeout=6000)
@@ -135,8 +156,11 @@ with sync_playwright() as p:
     print('guest revocation passed')
     host.get_by_text('Stop').click()
     host.get_by_text('Launch').wait_for(timeout=10000)
-    print('save',len(before),before==save.read_bytes())
-    assert before==save.read_bytes()
+    if save:
+        print('save',len(before),before==save.read_bytes())
+        assert before==save.read_bytes()
+    else:
+        print('No GameCube profile yet. Save comparison skipped.')
     host.get_by_text('Close room').click()
     time.sleep(2)
     assert not errors,errors

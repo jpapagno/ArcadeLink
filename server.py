@@ -6,7 +6,7 @@ from stream import Stream, Feed
 import re
 from contextlib import asynccontextmanager
 from collections import deque
-from core import ROOT, DLL, library
+from core import ROOT, library, console, available
 
 @asynccontextmanager
 async def lifespan(app):
@@ -219,7 +219,7 @@ async def lobby(ws:WebSocket):
     try:
         hello = await asyncio.wait_for(ws.receive_json(),5)
         host = not remote and secrets.compare_digest(str(hello.get('admin','')).encode(),admin.encode())
-        await ws.send_json(dict(host=host,games=[dict(key=k,title=v[1],console='Nintendo 64',available=DLL.exists()) for k,v in games.items() if not remote or k==room.get("key")],remote=remote,guests=guests_enabled and host))
+        await ws.send_json(dict(host=host,games=[dict(key=k,title=v[1],console=console(v[0]),available=available(v[0])) for k,v in games.items() if not remote or k==room.get("key")],remote=remote,guests=guests_enabled and host))
         while True:
             msg = await ws.receive_json()
             if remote and (ws.headers.get('origin')!=guest_origin or (slot is not None and connections.get(slot)!=ws)):

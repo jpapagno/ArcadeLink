@@ -20,3 +20,5 @@ typing-inspection==0.4.5
 typing_extensions==4.16.0
 uvicorn==0.58.0
 websockets==17.4
+glfw==2.11.1
+PyOpenGL==4.0.0

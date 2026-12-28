@@ -2,7 +2,7 @@ import sys, struct, threading, time, json, os
 from fractions import Fraction
 import av
 import numpy as np
-from core import Retro, library
+from core import Retro, library, gamecube
 
 source = sys.stdin.buffer
 output = os.fdopen(os.dup(1),'wb')
@@ -34,9 +34,15 @@ def input_state(port, device, index, button):
         seen[port] = last_input[port]
         latencies.append((clock()-seen[port])*1000)
     state = pads[port]
-    if device == 5 and index == 0:
-        return state.get('xy',[0,0])[button] if button < 2 else 0
+    if device == 5 and button < 2:
+        if index == 0:
+            return state.get('xy',[0,0])[button]
+        if gc and index == 1:
+            keys = state.get('keys',[])
+            return 32767 * ((12 in keys)-(1 in keys) if button==0 else (0 in keys)-(9 in keys))
     mapping = (8,9,12,3,4,5,6,7,0,10,2,13,11,1)
+    if gc:
+        mapping = (-1,-1,11,3,4,5,6,7,8,-1,12,13,-1,0,9,1)
     pressed = device == 1 and any(mapping[k]==button for k in state.get('keys',[]) if k<len(mapping))
     if pressed and button not in observed[port]:
         observed[port].append(button)
@@ -48,6 +54,8 @@ def send(kind, pts, data):
     output.flush()
 
 key, height, fps, bitrate = sys.argv[1:]
+path = library()[key][0]
+gc = gamecube(path)
 height, fps, bitrate = map(int,(height,fps,bitrate))
 encoder = av.CodecContext.create('h264_nvenc','w')
 encoder.width = height*4//3
@@ -97,14 +105,15 @@ def encode_latest():
 
 def audio(data):
     global audio_pts, audio_phase
-    if speed == 1:
+    ratio = speed * game.av.rate / 32000 if gc else speed
+    if ratio == 1:
         audio_buffer.extend(data)
     else:
         # Keep the browser's 32 kHz clock, changing pitch with game speed.
         samples = np.frombuffer(data, dtype=np.uint32)
-        positions = np.arange(audio_phase, len(samples), speed)
+        positions = np.arange(audio_phase, len(samples), ratio)
         audio_buffer.extend(samples[positions.astype(np.intp)].tobytes())
-        audio_phase += len(positions)*speed - len(samples)
+        audio_phase += len(positions)*ratio - len(samples)
     while len(audio_buffer) >= 2560:
         send(b'a',audio_pts,audio_buffer[:2560])
         del audio_buffer[:2560]
@@ -113,7 +122,7 @@ def audio(data):
 def mean(values):
     return round(sum(values)/len(values),2) if values else None
 
-game = Retro(library()[key][0],video,audio,input_state)
+game = Retro(path,video,audio,input_state)
 threading.Thread(target=read,daemon=True).start()
 deadline = report = saved = clock()
 last = 0

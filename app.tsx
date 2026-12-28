@@ -7,10 +7,11 @@ const admin = local ? location.hash.slice(1) || sessionStorage.admin : ''
 const invite = local ? '' : location.hash.slice(1)
 if(admin) sessionStorage.admin = admin
 history.replaceState(null,'','/')
-const labels = ['C ↓','C ←','Z','Start','↑','↓','←','→','A','C ↑','L','R','C →','B']
-const defaults = ['KeyK','KeyJ','KeyZ','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyX','KeyI','KeyQ','KeyE','KeyL','KeyC','KeyW','KeyS','KeyA','KeyD']
-const buttons = [2,3,6,9,12,13,14,15,0,-1,4,5,-1,1]
+const labels = ['C ↓','C ←','Z','Start','↑','↓','←','→','A','C ↑','L','R','C →','B','X','Y']
+const defaults = ['KeyK','KeyJ','KeyZ','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyX','KeyI','KeyQ','KeyE','KeyL','KeyC','KeyF','KeyV','KeyW','KeyS','KeyA','KeyD']
+const buttons = [2,3,6,9,12,13,14,15,0,-1,4,5,-1,1,2,3]
 let mapping:string[] = JSON.parse(localStorage.mapping || 'null') || defaults
+if(mapping.length===18) mapping.splice(14,0,'KeyF','KeyV')
 let held = new Set<string>(), taps = new Set<string>()
 let ws:WebSocket, closePlayback:(()=>void)|undefined, timer:number
 const times=new Map<number,number>()
@@ -33,6 +34,7 @@ function connect(update:any,metric:any){
         update((old:any)=>({...old,error:'Use a current Chrome or Edge browser for playback'}))
         return
       }
+      gc=data.room.key.startsWith('gc-')
       closePlayback=playback(data.ticket,(stats:any)=>metric((old:any)=>({...old,...stats})),()=>ws.close())
       poll()
     }
@@ -53,17 +55,20 @@ function connect(update:any,metric:any){
     setTimeout(()=>connect(update,metric),1200)
   }
 }
+let gc=false
 function poll(){
     timer=window.setInterval(()=>{
       const pad=navigator.getGamepads()?.find(Boolean)
       const down=(i:number)=>held.has(mapping[i])||taps.has(mapping[i])
       const keys=labels.flatMap((_,i)=>{
+        if(!gc && i>=14)return []
         const axis=pad?.axes[i===1||i===12?2:3]||0
         const c=(i===0||i===12)?axis>.55:(i===1||i===9)&&axis<-.55
-        return down(i)||pad?.buttons[buttons[i]]?.pressed||c?[i]:[]
+        const button=gc ? ([ -1,-1,5,9,12,13,14,15,0,-1,6,7,-1,1,2,3 ][i]) : buttons[i]
+        return down(i)||pad?.buttons[button]?.pressed||c?[i]:[]
       })
       const xy=[0,1].map(i=>{
-        const value=Number(down(i?15:17))-Number(down(i?14:16))||pad?.axes[i]||0
+        const value=Number(down(i?17:19))-Number(down(i?16:18))||pad?.axes[i]||0
         return Math.round(Math.max(-1,Math.min(1,value))*32767)
       })
       taps.clear()
@@ -162,7 +167,7 @@ function App(){
       <details open><summary>Performance</summary>
         <div className="grid">{Object.entries({'Game speed':(stats.speed??1)+'×','Core Hz':stats.core,'Stream FPS':stats.fps,'Encoder':stats.encoder,'Encode ms':stats.encode,'Capture ms':stats.capture,'Input ms':stats.input,'CPU %':system.cpu,'GPU %':system.gpu,'NVENC %':system.nvenc,'RTT ms':net.rtt,'Mbps':net.rate,'Dropped frames':net.drops,'Browser FPS':net.fps}).map(([label,v])=><aside key={label}>{label}<small>{String(v??'—')}</small></aside>)}</div>
       </details>
-      <details><summary>Keyboard mapping</summary>{[...labels,'Stick ↑','Stick ↓','Stick ←','Stick →'].map((label,i)=><button key={label} onClick={()=>edit(i)}>{label} · {editing===i?'Press key':keys[i]}</button>)}</details></>}
+      <details><summary>Keyboard mapping</summary>{[...labels,'Stick ↑','Stick ↓','Stick ←','Stick →'].map((label,i)=>!gc&&i>=14&&i<16?null:<button key={label} onClick={()=>edit(i)}>{label} · {editing===i?'Press key':keys[i]}</button>)}</details></>}
   </main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
