@@ -11,10 +11,11 @@ One Quick Tunnel handles the site, lobby, controller inputs and gameplay. The br
 1. Run the local tests with `./Test.ps1 -Intervals 3` and verify both listeners close. Use a current Chrome or Edge browser with WebCodecs. Start with one friend. At the default 5 Mbps setting, allow roughly 6 Mbps of upload per viewer plus overhead.
 2. Obtain a current Windows cloudflared binary from [Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/). Verify the version with `cloudflared --version`. The email allowlist requires 2026.9.2 or newer. Review the [Quick Tunnel documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/). No login is required for the tunnel itself.
 3. Run `./Start.ps1 -Guests` and create a room locally. The guest service rejects requests until the host selects the exact tunnel hostname.
-4. **Only with the owner's approval**, start the temporary tunnel in a second terminal. Substitute the actual approved email and repeat the flag for each additional person. Never point this command at port 8765 or omit the allowlist.
+4. **Only with the owner's approval**, start the temporary tunnel in a second terminal. Supply each approved email as a separate quoted value. The first command previews the list locally. Only the second starts the tunnel. Restart the tunnel to change the list and generate new invitations for the new hostname. Never point this command at port 8765 or omit the allowlist.
 
    ```powershell
-   cloudflared tunnel --url http://127.0.0.1:8766 --allowed-mail friend@example.com
+   ./GuestAccess.ps1 -Emails 'alice@example.com','bob@example.com'
+   ./GuestAccess.ps1 -Emails 'alice@example.com','bob@example.com' -StartTunnel
    ```
 
 5. Paste the generated HTTPS trycloudflare.com address into **Guest invitations** on the local console. Create a different one-use link for each guest and send it privately. The fragment contains a secret. Friends sign in with the emailed PIN, enter a display name and click Join room. Click the page to enable audio. A refresh in the same tab can resume the session.
