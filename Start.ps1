@@ -1,6 +1,9 @@
 param([switch]$Guests)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$options = if ($Guests) { @('--guests') } else { @() }
-& .\.venv\Scripts\python.exe server.py @options
+if ($Guests) {
+    & .\.venv\Scripts\python.exe server.py --guests
+} else {
+    & .\.venv\Scripts\python.exe server.py
+}
 exit $LASTEXITCODE
