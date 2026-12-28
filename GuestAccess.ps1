@@ -31,7 +31,10 @@ if (!$StartTunnel) {
     $addresses
     return
 }
-$cli = (Get-Command cloudflared.exe -CommandType Application).Source
+$cli = Join-Path $PSScriptRoot 'runtime/cloudflared.exe'
+if (!(Test-Path -LiteralPath $cli -PathType Leaf)) {
+    $cli = (Get-Command cloudflared.exe -CommandType Application).Source
+}
 $versionText = & $cli --version
 if ($LASTEXITCODE -ne 0 -or $versionText -notmatch 'version (\d+\.\d+\.\d+)' -or [version]$Matches[1] -lt [version]'2026.9.2') {
     throw 'Email restrictions require cloudflared 2026.9.2 or newer.'
